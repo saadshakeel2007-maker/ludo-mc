@@ -1,6 +1,7 @@
 #define _WIN32_WINNT 0x0500
 #include<iostream>
 #include<Windows.h>
+#include<conio.h>
 #include"myconsole.h"
 #include"mygraphics.h"
 #include<ctime>
@@ -8,20 +9,22 @@
 
 using namespace std;
 
-const int N = 15;
-const int CELL = 40;		// size of one square in pixels
 
-// every colour of the game has a number, and typeColour[number] gives the real colour
-// 0 to 7 are the types of the board cells, 8 to 10 are extra colours (for lines, texts and special tiles)
-const int PATH = 0, RED = 1, GREEN = 2, BLUE = 3, YELLOW = 4, YARD = 5, CENTER = 6, STAR = 7;
-const int BLACK = 8, WHITE = 9, PURPLE = 10;
+const int pathRow[52] = { 6, 6, 6, 6, 6,   5, 4, 3, 2, 1, 0,   0,   0, 1, 2, 3, 4, 5,
+6, 6, 6, 6, 6, 6,   7,   8, 8, 8, 8, 8, 8,   9, 10, 11, 12, 13, 14,
+14,   14, 13, 12, 11, 10, 9,   8, 8, 8, 8, 8, 8,   7,   6 };
+
+
+const int pathCol[52] = { 1, 2, 3, 4, 5,   6, 6, 6, 6, 6, 6,   7,   8, 8, 8, 8, 8, 8,
+9, 10, 11, 12, 13, 14,   14,   14, 13, 12, 11, 10, 9,   8, 8, 8, 8, 8, 8,
+7,   6, 6, 6, 6, 6, 6,   5, 4, 3, 2, 1, 0,   0,   0 }; // hello musaab
 
 const int typeColour[11] = {
 	RGB(255, 255, 255),		// 0 PATH
 	RGB(220, 40, 40),		// 1 RED
 	RGB(40, 170, 70),		// 2 GREEN
 	RGB(40, 90, 210),		// 3 BLUE
-	RGB(255, 215, 0),		// 4 YELLOW
+	RGB(255, 215, 0),		// 4 YELLOW      hello musaab
 	RGB(255, 255, 255),		// 5 YARD
 	RGB(60, 60, 60),		// 6 CENTER
 	RGB(255, 235, 140),		// 7 STAR
@@ -29,284 +32,452 @@ const int typeColour[11] = {
 	RGB(255, 255, 255),		// 9 WHITE
 	RGB(150, 40, 170) };	// 10 PURPLE (special tiles)
 
+
 // players : 0 = red, 1 = green, 2 = yellow, 3 = blue  (clockwise)
-const int playerType[4] = { RED, GREEN, YELLOW, BLUE };
-const int startIndex[4] = { 0, 13, 26, 39 };	// where each colour enters the path
-const int laneStart[4] = { 0, 6, 12, 18 };		// where the lane of each colour starts in lane[][]
+const int startIndex[4] = { 0, 13, 26, 39 };	// where each colour enters the path array
 
-// COMMON PATH : the 52 squares in walking order, every square is { row, column }
-// path[i][0] = row of square i,  path[i][1] = column of square i
-// every colour has 13 squares, red starts at square 0, green at 13, yellow at 26, blue at 39
-const int path[52][2] = {
-	{ 6, 1 },{ 6, 2 },{ 6, 3 },{ 6, 4 },{ 6, 5 },{ 5, 6 },{ 4, 6 },
-	{ 3, 6 },{ 2, 6 },{ 1, 6 },{ 0, 6 },{ 0, 7 },{ 0, 8 },		// red part
-	{ 1, 8 },{ 2, 8 },{ 3, 8 },{ 4, 8 },{ 5, 8 },{ 6, 9 },{ 6, 10 },
-	{ 6, 11 },{ 6, 12 },{ 6, 13 },{ 6, 14 },{ 7, 14 },{ 8, 14 },		// green part
-	{ 8, 13 },{ 8, 12 },{ 8, 11 },{ 8, 10 },{ 8, 9 },{ 9, 8 },{ 10, 8 },
-	{ 11, 8 },{ 12, 8 },{ 13, 8 },{ 14, 8 },{ 14, 7 },{ 14, 6 },		// yellow part
-	{ 13, 6 },{ 12, 6 },{ 11, 6 },{ 10, 6 },{ 9, 6 },{ 8, 5 },{ 8, 4 },
-	{ 8, 3 },{ 8, 2 },{ 8, 1 },{ 8, 0 },{ 7, 0 },{ 6, 0 } };		// blue part
-
-// HOME LANES : 6 squares for every colour (the last one is the centre), every square is { row, column }
-// lane[i][0] = row,  lane[i][1] = column.   red : squares 0-5, green : 6-11, yellow : 12-17, blue : 18-23
-const int lane[24][2] = {
-	{ 7, 1 },{ 7, 2 },{ 7, 3 },{ 7, 4 },{ 7, 5 },{ 7, 6 },		// red
-	{ 1, 7 },{ 2, 7 },{ 3, 7 },{ 4, 7 },{ 5, 7 },{ 6, 7 },		// green
-	{ 7, 13 },{ 7, 12 },{ 7, 11 },{ 7, 10 },{ 7, 9 },{ 7, 8 },		// yellow
-	{ 13, 7 },{ 12, 7 },{ 11, 7 },{ 10, 7 },{ 9, 7 },{ 8, 7 } };		// blue
-
-int board[N][N];		// colour type of every cell
-int boardLeft, boardTop;	// where the board starts on the screen
+const int yardRow[4][4] = { { 1, 1, 4, 4 },{ 1, 1, 4, 4 },{ 10, 10, 13, 13 },{ 10, 10, 13, 13 } };
+const int yardCol[4][4] = { { 1, 4, 1, 4 },{ 10, 13, 10, 13 },{ 10, 13, 10, 13 },{ 1, 4, 1, 4 } };
 
 // position of every token:  -1 = in yard, 0 to 50 = on the path,
 // 51 to 55 = inside own home lane, 56 = reached the centre (home)
 int pos[4][4];
 
-int shield[4][4];		// turns left of the shield of every token (0 = no shield)
+int yellow()
+{
+	return RGB(255, 215, 0);
 
-// FLAGS : a colour flag becomes true when all 4 tokens of that colour are home
-bool flagRed = false, flagGreen = false, flagYellow = false, flagBlue = false;
-bool flagZero = false;        // true when the game is over (one colour has won)
-
-int screenW, screenH;        // size of the drawing area, used by the menu screens
-
-// SPECIAL TILES : 4 special tiles on the common path, every tile is { row, column }
-// special[k][0] = row of tile k,  special[k][1] = column of tile k
-// a tile moves to a new random square of the path after it is used
-int special[4][2];
-int specialEvent = 0;		// what just happened : 0 = nothing, 1 = teleport, 2 = boost, 3 = shield (shown on the side board)
+}
+int red()
+{
+	return RGB(220, 40, 40);
+}
+int green()
+{
+	return RGB(40, 170, 70);
+}
+int blue()
+{
+	return RGB(40, 90, 210);
+}
+int black()
+{
+	return RGB(0, 0, 0);
+}
+int white()
+{
+	return RGB(255, 255, 255);
+}
+int cyan()
+{
+	return RGB(0, 255, 255);
+}
+int purple()
+{
+	return RGB(128, 0, 128);
+}
+int grey()
+{
+	return RGB(60, 60, 60);
+}
 
 int playerColour(int p)
 {
-	return typeColour[playerType[p]];
+	if (p == 0)
+		return red();
+	else if (p == 1)
+		return green();
+	else if (p == 2)
+		return yellow();
+	else
+		return blue();
 }
 
-// text colour that can be read on the player's colour
-int textColour(int p)
+
+void dice_1()//dice  for 1
 {
-	if (p == 2)
-		return typeColour[BLACK];		// black on yellow
-	return typeColour[WHITE];
+
+	myRect(1020, 480, 1150, 610, black(), white());
+	myEllipse(1060, 520, 1110, 570, black(), red());
+}
+void dice_5() // dice  for 5 also use  for base
+{
+	myRect(1020, 480, 1150, 610, black(), white());
+	myEllipse(1070, 530, 1100, 560, black(), red());//CENTER
+
+
+
+	myEllipse(1110, 560, 1140, 590, black(), red());//right DOWN  
+	myEllipse(1110, 490, 1140, 520, black(), red());//right UP
+
+
+	myEllipse(1030, 490, 1060, 520, black(), red());//left up
+	myEllipse(1030, 560, 1060, 590, black(), red());// left  down
+}
+void dice_6()// dice  for 6 also use  for base
+{
+	myRect(1020, 480, 1150, 610, black(), white());
+	myEllipse(1110, 530, 1140, 560, black(), red());//CENTER right
+	myEllipse(1030, 530, 1060, 560, black(), red());//CENTER left
+
+
+
+	myEllipse(1110, 570, 1140, 600, black(), red());//right DOWN  
+	myEllipse(1110, 485, 1140, 515, black(), red());//right UP
+
+
+	myEllipse(1030, 485, 1060, 515, black(), red());//left up
+	myEllipse(1030, 570, 1060, 600, black(), red());// left  down
+}
+void dice_3()//dice  for 3
+{
+	myRect(1020, 480, 1150, 610, black(), white()); //base rectangle
+
+
+
+	myEllipse(1110, 490, 1140, 520, black(), red());//right UP
+	myEllipse(1070, 530, 1100, 560, black(), red());//CENTER
+	myEllipse(1030, 560, 1060, 590, black(), red());// left  down
+}
+void dice_4()//FOR 4
+{
+	myRect(1020, 480, 1150, 610, black(), white());//BASE  RECTANGLE
+
+	myEllipse(1110, 560, 1140, 590, black(), red());//right DOWN  
+	myEllipse(1110, 490, 1140, 520, black(), red());//right UP
+
+	myEllipse(1030, 490, 1060, 520, black(), red());//left up
+	myEllipse(1030, 560, 1060, 590, black(), red());// left  down
+}
+void dice_2()//FOR  2
+{
+	myRect(1020, 480, 1150, 610, black(), white());//BASE  RECTANGLE
+	myEllipse(1030, 490, 1060, 520, black(), red());//left up
+	myEllipse(1110, 560, 1140, 590, black(), red());//right DOWN
+
 }
 
-char turnTxt[4][13] = { "RED    turn", "GREEN  turn", "YELLOW turn", "BLUE   turn" };
-char winTxt[4][13] = { "RED    WINS", "GREEN  WINS", "YELLOW WINS", "BLUE   WINS" };
-char eventTxt[4][14] = { "", "TELEPORT !", "BOOST  +2 !", "SHIELD ON !" };
-char msgTxt[4][20] = { "press d to  roll", "choose token 1-4", "press esc to exit", "PAUSED  press p" };
-
-// which of the 9 spots of the dice have a dot, for numbers 0 to 6
-const int diceDots[7][9] = {
-	{ 0,0,0, 0,0,0, 0,0,0 },
-	{ 0,0,0, 0,1,0, 0,0,0 },
-	{ 1,0,0, 0,0,0, 0,0,1 },
-	{ 1,0,0, 0,1,0, 0,0,1 },
-	{ 1,0,1, 0,0,0, 1,0,1 },
-	{ 1,0,1, 0,1,0, 1,0,1 },
-	{ 1,0,1, 1,0,1, 1,0,1 } };
-
-// draws the face of the dice (0 = nothing rolled yet)
+// draws the face of the dice for the given number (0 = nothing rolled yet)
 void drawDice(int number)
 {
-	if (number == 0)
-		return;
-
-	myRect(1020, 480, 1150, 610, typeColour[BLACK], typeColour[WHITE]);
-
-	for (int r = 0; r < 3; r++)
+	if (number == 1)
 	{
-		for (int c = 0; c < 3; c++)
+		dice_1();
+	}
+	else if (number == 2)
+	{
+		dice_2();
+	}
+	else if (number == 3)
+	{
+		dice_3();
+	}
+	else if (number == 4)
+	{
+		dice_4();
+	}
+	else if (number == 5)
+	{
+		dice_5();
+	}
+	else if (number == 6)
+	{
+		dice_6();
+	}
+}
+
+void roll_text()
+{
+
+	char arr2[] = "press d to  roll";
+	myDrawTextWithFont(380, 725, 56, arr2, white(), red());
+
+
+}
+
+void choose_text()
+{
+
+	char arr2[] = "choose token 1-4";
+	myDrawTextWithFont(380, 725, 56, arr2, white(), red());
+
+
+}
+
+void exit_text()
+{
+	char arr2[] = "press esc to exit";
+	myDrawTextWithFont(380, 725, 56, arr2, white(), red());
+}
+
+void esc_text()
+{
+	char arr2[] = "ESC = exit game";
+	myDrawText(985, 650, 20, arr2, black(), white());
+}
+
+void turn_text(int p)
+{
+	char r[] = "RED    turn";
+	char g[] = "GREEN  turn";
+	char y[] = "YELLOW turn";
+	char b[] = "BLUE   turn";
+
+	if (p == 0)
+		myDrawText(985, 150, 20, r, white(), red());
+	else if (p == 1)
+		myDrawText(985, 150, 20, g, white(), green());
+	else if (p == 2)
+		myDrawText(985, 150, 20, y, black(), yellow());
+	else
+		myDrawText(985, 150, 20, b, white(), blue());
+}
+
+void winner_text(int p)
+{
+	char r[] = "RED    WINS";
+	char g[] = "GREEN  WINS";
+	char y[] = "YELLOW WINS";
+	char b[] = "BLUE   WINS";
+
+	if (p == 0)
+		myDrawText(985, 200, 20, r, white(), red());
+	else if (p == 1)
+		myDrawText(985, 200, 20, g, white(), green());
+	else if (p == 2)
+		myDrawText(985, 200, 20, y, black(), yellow());
+	else
+		myDrawText(985, 200, 20, b, white(), blue());
+}
+
+
+
+
+const int  N = 15;
+const int RED = 1, GREEN = 2, BLUE = 3, YELLOW = 4, CENTER = 6, PATH = 0, YARD = 5;
+
+
+
+void grid(int board[][N])
+{
+
+	for (int r = 0;r < N;r++)
+	{
+		for (int c = 0;c < N;c++)
 		{
-			if (diceDots[number][r * 3 + c] == 1)
+			if (r <= 5 && c <= 5)
 			{
-				int x = 1030 + c * 40;
-				int y = 490 + r * 40;
-				myEllipse(x, y, x + 30, y + 30, typeColour[BLACK], typeColour[RED]);
+				board[r][c] = RED;
+			}
+			else if (r <= 5 && c >= 9)
+			{
+				board[r][c] = GREEN;
+			}
+			else if (r >= 9 && c <= 5)
+			{
+				board[r][c] = BLUE;
+			}
+			else if (r >= 9 && c >= 9)
+			{
+				board[r][c] = YELLOW;
+			}
+			else if
+				(r >= 6 && r <= 8 && c >= 6 && c <= 8)
+			{
+				board[r][c] = CENTER;
+			}
+			else
+			{
+
+				board[r][c] = PATH;
 			}
 		}
 	}
-}
 
-void grid()
-{
-	for (int r = 0; r < N; r++)
-	{
-		for (int c = 0; c < N; c++)
-		{
-			if (r <= 5 && c <= 5)
-				board[r][c] = RED;
-			else if (r <= 5 && c >= 9)
-				board[r][c] = GREEN;
-			else if (r >= 9 && c <= 5)
-				board[r][c] = BLUE;
-			else if (r >= 9 && c >= 9)
-				board[r][c] = YELLOW;
-			else if (r >= 6 && r <= 8 && c >= 6 && c <= 8)
-				board[r][c] = CENTER;
-			else
-				board[r][c] = PATH;
-		}
-	}
 
-	for (int r = 1; r <= 4; r++)		// smaller white box in the main colour box
+	for (int r = 1;r <= 4;r++)//smaller white box in  main colour box
 	{
-		for (int c = 1; c <= 4; c++)
+		for (int c = 1;c <= 4;c++)
 		{
 			board[r][c] = YARD;
 			board[r][c + 9] = YARD;
 			board[r + 9][c] = YARD;
 			board[r + 9][c + 9] = YARD;
+
 		}
+
 	}
 
-	for (int i = 1; i <= 5; i++)		// home lanes
+	for (int i = 1;i <= YARD;i++)
 	{
 		board[7][i] = RED;
 		board[i][7] = GREEN;
 		board[7][N - i - 1] = YELLOW;
 		board[N - 1 - i][7] = BLUE;
+
 	}
 
-	// starting squares, they have the colour of their player
+	//exxtra pos points 
 	board[6][1] = RED;
 	board[1][8] = GREEN;
 	board[8][13] = YELLOW;
 	board[13][6] = BLUE;
 
-	// star squares (safe), 8 steps after every starting square
-	for (int i = 0; i < 52; i++)
-	{
-		if (i % 13 == 8)
-			board[path[i][0]][path[i][1]] = STAR;
+}
+const int CELL = 40; // size of one square in pixels
+// Chooses the fill colour for each type of square
+int colourOf(int type)
+{
+	switch (type) {
+	case RED: return red();
+	case GREEN: return green();
+	case YELLOW: return yellow();
+	case BLUE: return blue();
+	case CENTER: return grey();
+	default: return white(); // PATH and YARD
 	}
 }
-
-// Draws ONE square. (boardLeft, boardTop) is where the board starts on the screen.
-void drawCell(int r, int c)
-{
-	int x = boardLeft + c * CELL;	// column -> x (across)
-	int y = boardTop + r * CELL;	// row -> y (down)
-	myRect(x, y, x + CELL, y + CELL, typeColour[BLACK], typeColour[board[r][c]]);
-
-	if (board[r][c] == STAR)		// star : two thin bars crossing + a circle in the middle
-	{
-		myEllipse(x + 3, y + 16, x + CELL - 3, y + CELL - 16, typeColour[BLACK], typeColour[BLACK]);	// horizontal
-		myEllipse(x + 16, y + 3, x + CELL - 16, y + CELL - 3, typeColour[BLACK], typeColour[BLACK]);	// vertical
-		myEllipse(x + 11, y + 11, x + CELL - 11, y + CELL - 11, typeColour[BLACK], typeColour[RED]);	// centre
-	}
+// Draws ONE square. (left, top) is where the board starts on the screen.
+void drawCell(const int board[][N], int r, int c, int left, int top) {
+	int x = left + c * CELL; // column -> x (across)
+	int y = top + r * CELL; // row -> y (down)
+	myRect(x, y, x + CELL, y + CELL, black(), colourOf(board[r][c]));
 }
-
-void drawBoard()
-{
-	char mark[] = "?";
-
+// Draws the whole board: one square at a time
+void drawBoard(const int board[][N], int left, int top) {
 	for (int r = 0; r < N; r++)
 		for (int c = 0; c < N; c++)
-			drawCell(r, c);
-
-	for (int k = 0; k < 4; k++)		// the 4 special tiles : purple square with a ? on it
-	{
-		int x = boardLeft + special[k][1] * CELL;
-		int y = boardTop + special[k][0] * CELL;
-		myRect(x, y, x + CELL, y + CELL, typeColour[BLACK], typeColour[PURPLE]);
-		myDrawText(x + 13, y + 9, 22, mark, typeColour[WHITE], typeColour[PURPLE]);
-	}
+			drawCell(board, r, c, left, top);
 }
 
-void Second_board()		// right side board : turn, dice, messages
+void Second_board()//second right side board now used for dice and also used to show menu ranking rules and more
 {
-	myRect(975, 128, 1200, 720, typeColour[BLACK], typeColour[WHITE]);
+
+	myRect(975, 128, 1200, 720, black(), white()); //  MAINN BOARD FOR SCCORE OF DICE
+
+}
+// Draws a round token inside square (r, c)
+void drawToken(int r, int c, int left, int top, int colour) {
+	int x = left + c * CELL;
+	int y = top + r * CELL;
+	myEllipse(x + 7, y + 7, x + CELL - 7, y + CELL - 7,
+		black(), colour);
 }
 
-// gives the row and column of token t of player p on the board
-void getCell(int p, int t, int& r, int& c)
+// row of token t of player p on the board
+int tokenRow(int p, int t)
 {
 	int s = pos[p][t];
+	int k = s - 50;		// step inside the home lane
 
-	if (s == -1)		// in the yard
-	{
-		int r0 = 10, c0 = 10;
-		if (p == 0 || p == 1)
-			r0 = 1;
-		if (p == 0 || p == 3)
-			c0 = 1;
-		r = r0 + 3 * (t / 2);
-		c = c0 + 3 * (t % 2);
-	}
-	else if (s <= 50)	// on the common path
-	{
-		int i = (startIndex[p] + s) % 52;
-		r = path[i][0];
-		c = path[i][1];
-	}
-	else				// in the home lane (51 = first square of the lane, 56 = centre)
-	{
-		int i = laneStart[p] + (s - 51);
-		r = lane[i][0];
-		c = lane[i][1];
-	}
+	if (s == -1)
+		return yardRow[p][t];
+	else if (s <= 50)
+		return pathRow[(startIndex[p] + s) % 52];
+	else if (p == 0 || p == 2)
+		return 7;
+	else if (p == 1)
+		return k;
+	else
+		return 14 - k;
+}
+
+// column of token t of player p on the board
+int tokenCol(int p, int t)
+{
+	int s = pos[p][t];
+	int k = s - 50;
+
+	if (s == -1)
+		return yardCol[p][t];
+	else if (s <= 50)
+		return pathCol[(startIndex[p] + s) % 52];
+	else if (p == 0)
+		return k;
+	else if (p == 2)
+		return 14 - k;
+	else
+		return 7;
 }
 
 void InitialiseTokensPositions()
 {
-	for (int p = 0; p < 4; p++)
+	for (int p = 0;p < 4;p++)
 	{
-		for (int t = 0; t < 4; t++)
+		for (int t = 0;t < 4;t++)
 		{
 			pos[p][t] = -1;
-			shield[p][t] = 0;
 		}
 	}
 }
 
-// draws all 16 tokens with their number (1-4) written on them
-void drawAllTokens()
+// safe squares : the 4 starting squares and the square 8 steps after each of them
+bool isSafe(int index)
 {
-	for (int p = 0; p < 4; p++)
-	{
-		for (int t = 0; t < 4; t++)
-		{
-			int r, c;
-			getCell(p, t, r, c);
+	if (index % 13 == 0 || index % 13 == 8)
+		return true;
+	return false;
+}
 
+// draws all 16 tokens with their number (1-4) written on them
+void drawAllTokens(int left, int top)
+{
+	for (int p = 0;p < 4;p++)
+	{
+		for (int t = 0;t < 4;t++)
+		{
+			int r = tokenRow(p, t);
+			int c = tokenCol(p, t);
 			char num[2];
 			num[0] = '1' + t;
 			num[1] = '\0';
 
-			int x = boardLeft + c * CELL;
-			int y = boardTop + r * CELL;
-
-			if (shield[p][t] > 0)		// shield ring : a purple circle around the token
-				myEllipse(x + 2, y + 2, x + CELL - 2, y + CELL - 2, typeColour[BLACK], typeColour[PURPLE]);
-
-			myEllipse(x + 7, y + 7, x + CELL - 7, y + CELL - 7, typeColour[BLACK], playerColour(p));
-			myDrawText(x + 14, y + 11, 14, num, typeColour[WHITE], playerColour(p));
+			drawToken(r, c, left, top, playerColour(p));
+			myDrawText(left + c * CELL + 14, top + r * CELL + 11, 14, num, white(), playerColour(p));
 		}
 	}
 }
 
+// repaints the board, the safe squares and every token
+void redraw(int board[][N], int left, int top)
+{
+	drawBoard(board, left, top);
+
+	for (int i = 0;i < 52;i++)
+	{
+		if (i % 13 == 8)
+		{
+			int x = left + pathCol[i] * CELL;
+			int y = top + pathRow[i] * CELL;
+			myEllipse(x + 15, y + 15, x + CELL - 15, y + CELL - 15, black(), black());
+		}
+	}
+
+	drawAllTokens(left, top);
+}
+
 // repaints EVERYTHING on the screen (board, title, side board, turn, dice, messages)
 // message : 1 = press d to roll,  2 = choose token,  3 = game over
-void drawScreen(int player, int diceNumber, int message)
+void drawScreen(int board[][N], int left, int top, int player, int diceNumber, int message)
 {
 	char title[] = "LUDO";
-	char esc[] = "ESC = exit game";
 
-	drawBoard();
-	drawAllTokens();
-	myDrawText(boardLeft, boardTop - 30, 20, title, typeColour[WHITE], typeColour[BLACK]);
+	redraw(board, left, top);
+	myDrawText(left, top - 30, 20, title, white(), black());
 	Second_board();
-	myDrawText(985, 150, 20, turnTxt[player], textColour(player), playerColour(player));
+	turn_text(player);
 	drawDice(diceNumber);
-	myDrawText(985, 650, 20, esc, typeColour[BLACK], typeColour[WHITE]);
+	esc_text();
 
-	if (specialEvent > 0)
-		myDrawText(985, 300, 20, eventTxt[specialEvent], typeColour[WHITE], typeColour[PURPLE]);
-
-	myRect(370, 722, 970, 800, typeColour[BLACK], typeColour[BLACK]);	// black box, wipes the old message before the new one is written
-	myDrawTextWithFont(380, 725, 56, msgTxt[message - 1], typeColour[WHITE], typeColour[RED]);
-
-	if (message == 3)
-		myDrawText(985, 200, 20, winTxt[player], textColour(player), playerColour(player));
+	if (message == 1)
+		roll_text();
+	else if (message == 2)
+		choose_text();
+	else
+	{
+		winner_text(player);
+		exit_text();
+	}
 }
 
 // can token t of player p move with this dice number
@@ -319,276 +490,55 @@ bool canMove(int p, int t, int diceNumber)
 	return true;
 }
 
-// ---------- MENU, RULES, PAUSE and LEADERBOARD screens ----------
-// these screens use only myRect and myDrawTextWithFont
-
-const int PANEL_W = 760, PANEL_H = 620;        // size of the panel in the middle of the screen
-int panelLeft, panelTop;
-
-// paints the whole screen black
-void clearScreen()
-{
-	myRect(0, 0, screenW, screenH, typeColour[BLACK], typeColour[BLACK]);
-}
-
-// empty page : black screen, a panel, a purple title bar and 4 small colour squares
-void drawPage(char title[])
-{
-	clearScreen();
-
-	panelLeft = (screenW - PANEL_W) / 2;
-	panelTop = (screenH - PANEL_H) / 2;
-	if (panelTop < 0)
-		panelTop = 0;
-
-	myRect(panelLeft, panelTop, panelLeft + PANEL_W, panelTop + PANEL_H, typeColour[WHITE], typeColour[CENTER]);
-	myRect(panelLeft, panelTop, panelLeft + PANEL_W, panelTop + 90, typeColour[WHITE], typeColour[PURPLE]);
-	myDrawTextWithFont(panelLeft + 40, panelTop + 15, 56, title, typeColour[WHITE], typeColour[PURPLE]);
-
-	for (int i = 0; i < 4; i++)
-	{
-		int x = panelLeft + PANEL_W - 220 + i * 50;
-		myRect(x, panelTop + 25, x + 40, panelTop + 65, typeColour[BLACK], playerColour(i));
-	}
-}
-
-// waits until ESC is pressed
-void waitForEsc()
-{
-	while (CheckKeyPressed() != 0)        // throw away old key presses
-	{
-	}
-
-	int key = 0;
-	while (key != ESCKEY)
-	{
-		key = CheckKeyPressed();
-		Sleep(50);
-	}
-}
-
-// green button at the bottom of the panel (top = distance from the top of the panel)
-void drawButton(int top, char txt[])
-{
-	myRect(panelLeft + 130, panelTop + top, panelLeft + PANEL_W - 130, panelTop + top + 56, typeColour[BLACK], typeColour[GREEN]);
-	myDrawTextWithFont(panelLeft + 170, panelTop + top + 10, 32, txt, typeColour[WHITE], typeColour[GREEN]);
-}
-
-// main menu (M), ESC goes back to the game
-void showMenu()
-{
-	char title[] = "MAIN MENU";
-	char back[] = "ESC = back to game";
-	char keyTxt[6][4] = { "D", "1-4", "P", "R", "M", "ESC" };
-	char descTxt[6][24] = { "roll the dice", "choose a token", "pause / resume", "rules", "this menu", "exit (in the game)" };
-
-	drawPage(title);
-
-	for (int i = 0; i < 6; i++)
-	{
-		int y = panelTop + 115 + i * 60;
-		myRect(panelLeft + 60, y, panelLeft + 170, y + 48, typeColour[BLACK], typeColour[YELLOW]);
-		myDrawTextWithFont(panelLeft + 80, y + 8, 28, keyTxt[i], typeColour[BLACK], typeColour[YELLOW]);
-		myDrawTextWithFont(panelLeft + 200, y + 8, 28, descTxt[i], typeColour[WHITE], typeColour[CENTER]);
-	}
-
-	drawButton(510, back);
-
-	waitForEsc();
-	clearScreen();        // the page is gone, the game can be painted again
-}
-
-// rules screen (R), ESC goes back to the game
-void showRules()
-{
-	char title[] = "RULES";
-	char back[] = "ESC = back to game";
-	char rulesTxt[11][46] = {
-		"1. Press D to roll the dice",
-		"2. A 6 brings a token out of the yard",
-		"3. Press 1 to 4 to choose a token",
-		"4. A 6 gives you one more turn",
-		"5. Exact number needed to reach home",
-		"6. White square: landing on enemy kills it",
-		"7. Coloured and star squares are safe",
-		"8. ? tile: teleport, boost +2 or shield",
-		"9. Shield : token is safe for 2 turns",
-		"10. First to bring all 4 tokens home wins",
-		"P = pause     M = menu     R = rules" };
-
-	drawPage(title);
-
-	for (int i = 0; i < 11; i++)
-		myDrawTextWithFont(panelLeft + 50, panelTop + 110 + i * 38, 22, rulesTxt[i], typeColour[WHITE], typeColour[CENTER]);
-
-	drawButton(540, back);
-
-	waitForEsc();
-	clearScreen();        // the page is gone, the game can be painted again
-}
-
-// pause (P) : the screen stays the same, only the bottom message changes, P again continues
-void pauseGame(int player, int diceNumber)
-{
-	drawScreen(player, diceNumber, 4);
-
-	while (CheckKeyPressed() != 0)        // throw away old key presses
-	{
-	}
-
-	int key = 0;
-	while (key != 'p' && key != 'P')
-	{
-		key = CheckKeyPressed();
-		Sleep(50);
-	}
-}
-
-// shown when the game is over : winner (found with the flags) and ranking of all players
-// points of a player = steps of his 4 tokens (token in yard = 0 points, token at home = 57 points)
-void showLeaderboard()
-{
-	char title[] = "LEADERBOARD";
-	char congrats[] = "CONGRATULATIONS !";
-	char note[] = "points = steps walked by the 4 tokens";
-	char back[] = "ESC = exit game";
-	char colourName[4][7] = { "RED", "GREEN", "YELLOW", "BLUE" };
-	char rankTxt[4][4] = { "1st", "2nd", "3rd", "4th" };
-
-	int winner = 0;        // the flag that is true tells who won
-	if (flagGreen == true)
-		winner = 1;
-	if (flagYellow == true)
-		winner = 2;
-	if (flagBlue == true)
-		winner = 3;
-
-	int points[4];
-	int order[4] = { 0, 1, 2, 3 };        // player numbers, sorted from best to worst below
-
-	for (int p = 0; p < 4; p++)
-	{
-		points[p] = 0;
-		for (int t = 0; t < 4; t++)
-			points[p] = points[p] + pos[p][t] + 1;
-	}
-
-	for (int i = 0; i < 3; i++)        // bubble sort
-	{
-		for (int j = 0; j < 3 - i; j++)
-		{
-			if (points[order[j]] < points[order[j + 1]])
-			{
-				int temp = order[j];
-				order[j] = order[j + 1];
-				order[j + 1] = temp;
-			}
-		}
-	}
-
-	drawPage(title);
-
-	myDrawTextWithFont(panelLeft + 150, panelTop + 110, 40, congrats, typeColour[YELLOW], typeColour[CENTER]);
-	myDrawTextWithFont(panelLeft + 200, panelTop + 170, 40, winTxt[winner], textColour(winner), playerColour(winner));
-
-	for (int i = 0; i < 4; i++)
-	{
-		int p = order[i];
-		int x = panelLeft + 100;
-		int y = panelTop + 250 + i * 70;
-
-		char pointsTxt[4];
-		pointsTxt[0] = '0' + points[p] / 100;
-		pointsTxt[1] = '0' + points[p] / 10 % 10;
-		pointsTxt[2] = '0' + points[p] % 10;
-		pointsTxt[3] = '\0';
-		if (points[p] < 100)
-			pointsTxt[0] = ' ';
-		if (points[p] < 10)
-			pointsTxt[1] = ' ';
-
-		myRect(x, y, x + PANEL_W - 200, y + 55, typeColour[BLACK], playerColour(p));
-		myDrawTextWithFont(x + 20, y + 10, 30, rankTxt[i], textColour(p), playerColour(p));
-		myDrawTextWithFont(x + 120, y + 10, 30, colourName[p], textColour(p), playerColour(p));
-		myDrawTextWithFont(x + 400, y + 10, 30, pointsTxt, textColour(p), playerColour(p));
-	}
-
-	myDrawTextWithFont(panelLeft + 150, panelTop + 530, 20, note, typeColour[WHITE], typeColour[CENTER]);
-
-	drawButton(560, back);
-
-	waitForEsc();
-}
-
-// waits for ONE key press (uses CheckKeyPressed() of myconsole.h, it gives 0 if no key was pressed)
+// waits for ONE key press .
 // old key presses are thrown away first, and while waiting the whole screen is
-// repainted every 2 seconds so it comes back if the window was minimised or covered
-int getKey(int player, int diceNumber, int message)
+// repainted every half second so it comes back if the window was minimised or covered
+int getKey(int board[][N], int left, int top, int player, int diceNumber, int message)
 {
 	int count = 0;
-	int key = 0;
 
-	while (CheckKeyPressed() != 0)		// throw away old key presses
+	while (_kbhit())
+		_getch();
+
+	while (true)
 	{
+		if (_kbhit())
+			return _getch();
+
+		Sleep(200);
+		count++;
+
+		if (count % 10 == 0)
+			drawScreen(board, left, top, player, diceNumber, message);
 	}
-
-	while (key == 0)
-	{
-		key = CheckKeyPressed();
-
-		if (key == 0)
-		{
-			Sleep(200);
-			count++;
-
-			if (count % 10 == 0)
-				drawScreen(player, diceNumber, message);
-		}
-		else if (key == 'p' || key == 'P')        // pause
-		{
-			pauseGame(player, diceNumber);
-			key = 0;
-			drawScreen(player, diceNumber, message);
-		}
-		else if (key == 'm' || key == 'M')        // main menu
-		{
-			showMenu();
-			key = 0;
-			drawScreen(player, diceNumber, message);
-		}
-		else if (key == 'r' || key == 'R')        // rules
-		{
-			showRules();
-			key = 0;
-			drawScreen(player, diceNumber, message);
-		}
-	}
-
-	return key;
 }
 
 // waits for d, returns the dice number (1 to 6), or 0 if escape was pressed
-int rollDice(int player, int diceNumber)
+int rollDice(int board[][N], int left, int top, int player, int diceNumber)
 {
 	int key = 0;
 
-	while (key != 'd' && key != 'D' && key != ESCKEY)
-		key = getKey(player, diceNumber, 1);
+	while (key != 'd' && key != 'D' && key != 27)
+	{
+		key = getKey(board, left, top, player, diceNumber, 1);
+	}
 
-	if (key == ESCKEY)
+	if (key == 27)
 		return 0;
 
 	return rand() % 6 + 1;
 }
 
 // waits for a token key (1-4) that can really move, returns 0 to 3, or -1 if escape was pressed
-int chooseToken(int player, int diceNumber)
+int chooseToken(int board[][N], int left, int top, int player, int diceNumber)
 {
+	int key = 0;
+
 	while (true)
 	{
-		int key = getKey(player, diceNumber, 2);
+		key = getKey(board, left, top, player, diceNumber, 2);
 
-		if (key == ESCKEY)
+		if (key == 27)
 			return -1;
 
 		if (key >= '1' && key <= '4' && canMove(player, key - '1', diceNumber) == true)
@@ -597,156 +547,27 @@ int chooseToken(int player, int diceNumber)
 }
 
 // sends opponent tokens back to their yard if they are on the same square
-// a square with a colour or a star is safe, only a plain white PATH square can kill
-// a token with a shield can not be killed
 void capture(int p, int t)
 {
 	if (pos[p][t] < 0 || pos[p][t] > 50)
 		return;
 
-	int r, c;
-	getCell(p, t, r, c);
+	int index = (startIndex[p] + pos[p][t]) % 52;
 
-	if (board[r][c] != PATH)
+	if (isSafe(index) == true)
 		return;
 
-	for (int q = 0; q < 4; q++)
+	for (int q = 0;q < 4;q++)
 	{
 		if (q != p)
 		{
-			for (int k = 0; k < 4; k++)
+			for (int k = 0;k < 4;k++)
 			{
-				if (pos[q][k] >= 0 && pos[q][k] <= 50 && shield[q][k] == 0)	// shielded token can not be killed
+				if (pos[q][k] >= 0 && pos[q][k] <= 50 && (startIndex[q] + pos[q][k]) % 52 == index)
 				{
-					int r2, c2;
-					getCell(q, k, r2, c2);
-
-					if (r2 == r && c2 == c)
-						pos[q][k] = -1;
+					pos[q][k] = -1;
 				}
 			}
-		}
-	}
-}
-
-// puts special tile k on a new random square of the path
-// the square must not already have a special tile
-void newSpecial(int k)
-{
-	bool ok = false;
-
-	while (ok == false)
-	{
-		int i = rand() % 52;		// a random square of the path
-		ok = true;
-
-		for (int j = 0; j < 4; j++)
-		{
-			if (special[j][0] == path[i][0] && special[j][1] == path[i][1])
-				ok = false;
-		}
-
-		if (ok == true)
-		{
-			special[k][0] = path[i][0];
-			special[k][1] = path[i][1];
-		}
-	}
-}
-
-void InitialiseSpecials()
-{
-	for (int k = 0; k < 4; k++)
-	{
-		special[k][0] = -1;
-		special[k][1] = -1;
-	}
-
-	for (int k = 0; k < 4; k++)
-		newSpecial(k);
-}
-
-// ability 1 : the token jumps to a new random square of the path
-// (0 to 50 only, so it never goes to a yard and never reaches home directly)
-void teleport(int p, int t)
-{
-	specialEvent = 1;
-
-	int newPos = rand() % 51;		// 0 to 50 are the squares of the path
-
-	while (newPos == pos[p][t])
-		newPos = rand() % 51;
-
-	pos[p][t] = newPos;
-	capture(p, t);
-}
-
-// ability 2 : every token of player p that is out of the yard moves 2 steps forward
-void boost(int p)
-{
-	specialEvent = 2;
-
-	for (int t = 0; t < 4; t++)
-	{
-		if (pos[p][t] >= 0 && pos[p][t] < 56)
-		{
-			pos[p][t] += 2;
-
-			if (pos[p][t] > 56)		// can not go past home
-				pos[p][t] = 56;
-
-			capture(p, t);
-		}
-	}
-}
-
-// ability 3 : the token gets a shield for 2 turns
-void giveShield(int p, int t)
-{
-	specialEvent = 3;
-	shield[p][t] = 2;
-}
-
-// called at the start of every turn of player p, shields of p lose one turn
-void reduceShield(int p)
-{
-	for (int t = 0; t < 4; t++)
-	{
-		if (shield[p][t] > 0)
-			shield[p][t]--;
-	}
-}
-
-// if token t of player p is standing on a special tile, it gets one random ability
-// if the ability is teleport and the token lands on ANOTHER special tile,
-// useSpecial calls itself again, so that tile also gives a new random ability
-void useSpecial(int p, int t)
-{
-	if (pos[p][t] < 0 || pos[p][t] > 50)		// only the path has special tiles
-		return;
-
-	int r, c;
-	getCell(p, t, r, c);
-
-	for (int k = 0; k < 4; k++)
-	{
-		if (special[k][0] == r && special[k][1] == c)
-		{
-			newSpecial(k);		// the used tile comes back on a new place (before the ability, so a chain can also hit it)
-
-			int ability = rand() % 3;		// 0 = teleport, 1 = boost, 2 = shield
-
-			if (ability == 0)
-			{
-				teleport(p, t);
-				useSpecial(p, t);		// chain : the new square may also be a special tile
-			}
-			else if (ability == 1)
-				boost(p);
-			else
-				giveShield(p, t);
-
-			return;		// token has moved or changed, stop checking the old square
 		}
 	}
 }
@@ -759,12 +580,11 @@ void moveToken(int p, int t, int diceNumber)
 		pos[p][t] += diceNumber;
 
 	capture(p, t);
-	useSpecial(p, t);
 }
 
 bool hasWon(int p)
 {
-	for (int t = 0; t < 4; t++)
+	for (int t = 0;t < 4;t++)
 	{
 		if (pos[p][t] != 56)
 			return false;
@@ -772,36 +592,36 @@ bool hasWon(int p)
 	return true;
 }
 
+
 int main()
 {
+
+
 	// 1. Maximize the console window, then give Windows a moment to finish
 	ShowWindow(GetConsoleWindow(), SW_MAXIMIZE);
 	Sleep(500);
 	// 2. Find the drawing area size and centre the board in it
 	RECT area;
 	GetClientRect(GetConsoleWindow(), &area);
-	boardLeft = (area.right - N * CELL) / 2;
-	boardTop = (area.bottom - N * CELL) / 2;
-	screenW = area.right;
-	screenH = area.bottom;
-	// 3. Build the board
+	int left = (area.right - N * CELL) / 2;
+	int top = (area.bottom - N * CELL) / 2;
+	// 3. Build and draw the board
+	int board[N][N];
 	int player = 0;
 	int diceNumber = 0;		// 0 = nothing rolled yet
 	int message = 1;
 	bool game = true;
+	bool won = false;
 	srand(time(0));
-	grid();
+	grid(board);
 	InitialiseTokensPositions();
-	InitialiseSpecials();
-
-	showMenu();        // the game starts with the main menu, ESC starts the game
 
 	while (game == true)
 	{
 		message = 1;
-		drawScreen(player, diceNumber, message);
+		drawScreen(board, left, top, player, diceNumber, message);
 
-		int roll = rollDice(player, diceNumber);
+		int roll = rollDice(board, left, top, player, diceNumber);
 
 		if (roll == 0)		// escape pressed
 		{
@@ -810,12 +630,10 @@ int main()
 		}
 
 		diceNumber = roll;
-		specialEvent = 0;		// forget the message of the last turn
-		reduceShield(player);	// shields of this player get older by one turn
-		drawScreen(player, diceNumber, message);
+		drawScreen(board, left, top, player, diceNumber, message);
 
 		int movable = 0, last = 0;
-		for (int t = 0; t < 4; t++)
+		for (int t = 0;t < 4;t++)
 		{
 			if (canMove(player, t, diceNumber) == true)
 			{
@@ -831,8 +649,8 @@ int main()
 			if (movable > 1)
 			{
 				message = 2;
-				drawScreen(player, diceNumber, message);
-				choice = chooseToken(player, diceNumber);
+				drawScreen(board, left, top, player, diceNumber, message);
+				choice = chooseToken(board, left, top, player, diceNumber);
 
 				if (choice == -1)		// escape pressed
 				{
@@ -843,19 +661,14 @@ int main()
 
 			moveToken(player, choice, diceNumber);
 
-			flagRed = hasWon(0);
-			flagGreen = hasWon(1);
-			flagYellow = hasWon(2);
-			flagBlue = hasWon(3);
-			flagZero = flagRed || flagGreen || flagYellow || flagBlue;
-
-			if (flagZero == true)
+			if (hasWon(player) == true)
 			{
+				won = true;
 				game = false;
 				message = 3;
 			}
 
-			drawScreen(player, diceNumber, message);
+			drawScreen(board, left, top, player, diceNumber, message);
 		}
 		else
 		{
@@ -863,14 +676,20 @@ int main()
 		}
 
 		if (game == true && diceNumber != 6)	// a 6 gives another turn
+		{
 			player = (player + 1) % 4;
+		}
 	}
 
-	if (flagZero == true)        // game over : leaderboard, ESC closes the program
+	if (won == true)		// show the winner until escape is pressed
 	{
-		Sleep(1500);        // let the player see the last move
-		showLeaderboard();
+		int key = 0;
+		while (key != 27)
+		{
+			key = getKey(board, left, top, player, diceNumber, 3);
+		}
 	}
 
 	return 0;
 }
+
