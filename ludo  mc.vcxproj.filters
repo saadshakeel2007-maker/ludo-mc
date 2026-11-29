@@ -18,11 +18,11 @@
     <ClCompile Include="ludo  mc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Downloads\win\win\resources\myconsole (2).cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="..\..\Downloads\myconsole.cpp">
+      <Filter>Resource Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Downloads\win\win\resources\mygraphics.cpp">
-      <Filter>Source Files</Filter>
+    <ClCompile Include="..\..\Downloads\mygraphics.cpp">
+      <Filter>Resource Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
