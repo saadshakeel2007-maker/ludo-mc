@@ -847,6 +847,7 @@ bool hasWon(int p)
 
 int main()
 {
+	
 	// 1. Maximize the console window, then give Windows a moment to finish
 	ShowWindow(GetConsoleWindow(), SW_MAXIMIZE);
 	Sleep(500);
