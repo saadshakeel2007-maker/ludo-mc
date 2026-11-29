@@ -142,6 +142,7 @@
     <ClCompile Include="..\..\Downloads\win\win\resources\myconsole (2).cpp" />
     <ClCompile Include="..\..\Downloads\win\win\resources\mygraphics.cpp" />
     <ClCompile Include="ludo  mc.cpp" />
+    <ClCompile Include="mygraphics.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Downloads\win\win\resources\myconsole.h" />
