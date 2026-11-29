@@ -8,7 +8,6 @@
 
 using namespace std;
 
-
 /*
 =====================================================================
  WORK FLOW OF THE WHOLE PROGRAM  (the code below is arranged in this order)
@@ -100,6 +99,7 @@ bool flagRed = false, flagGreen = false, flagYellow = false, flagBlue = false;
 bool flagGameOver = false;		// true when the game is over (one colour has won)
 
 bool skipNextTurn[4] = { false, false, false, false };		// true = this player loses his next turn
+bool killHappened = false;		// true when the last move killed an opponent token (the killer gets an extra turn)
 
 // SPECIAL TILES : 4 special tiles on the common path, every tile is { row, column }
 // special[tile][0] = row of the tile,  special[tile][1] = column of the tile
@@ -425,6 +425,7 @@ void drawScreen(int player, int diceNumber, int message)
 	char esc[] = "ESC = exit game";
 	char skipNote[] = "TURN SKIPPED";
 	char extraNote[] = "6 = EXTRA TURN";
+	char killNote[] = "KILL = EXTRA TURN";
 
 	drawBoard();
 	drawAllTokens();
@@ -438,6 +439,8 @@ void drawScreen(int player, int diceNumber, int message)
 		myDrawTextWithFont(985, 195, 24, skipNote, typeColour[WHITE], typeColour[PURPLE]);
 	else if (diceNumber == 6)	// a 6 gives an extra turn
 		myDrawTextWithFont(985, 195, 24, extraNote, typeColour[WHITE], typeColour[PURPLE]);
+	else if (killHappened == true)	// a kill gives an extra turn
+		myDrawTextWithFont(985, 195, 20, killNote, typeColour[WHITE], typeColour[PURPLE]);
 
 	drawEvent();
 	drawMessage(message);
@@ -488,6 +491,7 @@ void capture(int player, int token)
 					if (otherRow == row && otherCol == col)
 					{
 						tokenPos[otherPlayer][otherToken] = -1;
+						killHappened = true;		// the killer will get an extra turn
 						Beep(400, 150);		// lose sound
 						Beep(300, 150);
 						Beep(200, 300);
@@ -1047,6 +1051,7 @@ int main()
 
 		diceNumber = roll;
 		specialEvent = 0;		// forget the message of the last turn
+		killHappened = false;	// forget the kill of the last turn
 		reduceShield(player);	// shields of this player get older by one turn
 		drawScreen(player, diceNumber, message);
 
@@ -1080,6 +1085,7 @@ int main()
 			}
 
 			// 10.6.6 move the token (kill, special tile and leaderboard record are inside)
+			killHappened = false;		// forget the kill of the last turn
 			moveToken(player, choice, diceNumber);
 
 			// 10.6.7 check if someone has won
@@ -1102,8 +1108,8 @@ int main()
 			Sleep(800);		// no move possible, let the player see the dice
 		}
 
-		// 10.6.8 next player (a 6 gives another turn)
-		if (game == true && diceNumber != 6)
+		// 10.6.8 next player (a 6 or a kill gives another turn)
+		if (game == true && diceNumber != 6 && killHappened == false)
 			player = (player + 1) % 4;
 	}
 

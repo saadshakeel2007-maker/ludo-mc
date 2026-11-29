@@ -139,9 +139,8 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Downloads\myconsole.cpp" />
-    <ClCompile Include="..\..\Downloads\mygraphics.cpp" />
     <ClCompile Include="ludo  mc.cpp" />
+    <ClCompile Include="myconsole (2).cpp" />
     <ClCompile Include="mygraphics.cpp" />
   </ItemGroup>
   <ItemGroup>
