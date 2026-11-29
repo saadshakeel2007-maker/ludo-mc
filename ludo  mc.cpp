@@ -12,11 +12,11 @@ const int N = 15;
 const int CELL = 40;		// size of one square in pixels
 
 // every colour of the game has a number, and typeColour[number] gives the real colour
-// 0 to 7 are the types of the board cells, 8 to 10 are extra colours (for lines, texts and special tiles)
+// 0 to 7 are the types of the board cells, 8 to 11 are extra colours (for lines, texts, special tiles and the message bar)
 const int PATH = 0, RED = 1, GREEN = 2, BLUE = 3, YELLOW = 4, YARD = 5, CENTER = 6, STAR = 7;
-const int BLACK = 8, WHITE = 9, PURPLE = 10;
+const int BLACK = 8, WHITE = 9, PURPLE = 10, CYAN = 11;
 
-const int typeColour[11] = {
+const int typeColour[12] = {
 	RGB(255, 255, 255),		// 0 PATH
 	RGB(220, 40, 40),		// 1 RED
 	RGB(40, 170, 70),		// 2 GREEN
@@ -27,7 +27,8 @@ const int typeColour[11] = {
 	RGB(255, 235, 140),		// 7 STAR
 	RGB(0, 0, 0),			// 8 BLACK
 	RGB(255, 255, 255),		// 9 WHITE
-	RGB(150, 40, 170) };	// 10 PURPLE (special tiles)
+	RGB(150, 40, 170),	// 10 PURPLE (special tiles)
+	RGB(0, 190, 200) };	// 11 CYAN (message bar when the game is paused)
 
 // players : 0 = red, 1 = green, 2 = yellow, 3 = blue  (clockwise)
 const int playerType[4] = { RED, GREEN, YELLOW, BLUE };
@@ -66,11 +67,10 @@ int shield[4][4];		// turns left of the shield of every token (0 = no shield)
 
 // FLAGS : a colour flag becomes true when all 4 tokens of that colour are home
 bool flagRed = false, flagGreen = false, flagYellow = false, flagBlue = false;
-bool flagZero = false;        // true when the game is over (one colour has won)
+bool flagZero = false;		// true when the game is over (one colour has won)
 
-int screenW, screenH;        // size of the drawing area, used by the menu screens
 
-bool skip[4] = { false, false, false, false };        // true = this player loses his next turn
+bool skip[4] = { false, false, false, false };		// true = this player loses his next turn
 
 // SPECIAL TILES : 4 special tiles on the common path, every tile is { row, column }
 // special[k][0] = row of tile k,  special[k][1] = column of tile k
@@ -98,7 +98,10 @@ char winTxt[4][13] = { "RED    WINS", "GREEN  WINS", "YELLOW WINS", "BLUE   WINS
 char eventTxt[7][14] = { "", "TELEPORT !", "BOOST  +2 !", "SHIELD ON !", "BIG JUMP !", "TURN SKIP !", "SKIPPED !" };
 char eventNote1[7][20] = { "", "token jumped to a", "all your tokens", "this token is safe", "this token moved", "next turn will be", "this turn is" };
 char eventNote2[7][20] = { "", "new random square", "moved 2 steps", "for 2 turns", "1 to 10 steps", "skipped", "skipped" };
-char msgTxt[5][20] = { "press d to  roll", "choose token 1-4", "press esc to exit", "PAUSED  press p", "turn skipped" };
+char msgTxt[5][20] = { "press d to  roll", "choose token 1-4", "press esc to exit", "(PAUSED)", "turn skipped" };
+// colour of the message bar for every message : green = you can roll, blue = choose a token,
+// red = game over, cyan = game paused, purple = turn skipped
+const int msgColour[5] = { GREEN, BLUE, RED, CYAN, PURPLE };
 
 // which of the 9 spots of the dice have a dot, for numbers 0 to 6
 const int diceDots[7][9] = {
@@ -291,32 +294,64 @@ void drawAllTokens()
 }
 
 // repaints EVERYTHING on the screen (board, title, side board, turn, dice, messages)
-// message : 1 = press d to roll,  2 = choose token,  3 = game over
+// side board : what the special tile did (the event number is the ability number)
+void drawEvent()
+{
+	if (specialEvent == 0)
+		return;
+
+	myDrawTextWithFont(985, 300, 20, eventTxt[specialEvent], typeColour[WHITE], typeColour[PURPLE]);
+	myDrawTextWithFont(985, 335, 16, eventNote1[specialEvent], typeColour[BLACK], typeColour[WHITE]);
+	myDrawTextWithFont(985, 358, 16, eventNote2[specialEvent], typeColour[BLACK], typeColour[WHITE]);
+}
+
+// bar under the board : 1 = press d to roll, 2 = choose token, 3 = game over, 4 = paused, 5 = turn skipped
+void drawMessage(int message)
+{
+	char help1[] = "press p again";
+	char help2[] = "to resume";
+
+	int back = typeColour[msgColour[message - 1]];		// colour of the bar
+	int front = typeColour[WHITE];                        // colour of the letters
+	if (message == 4)
+		front = typeColour[BLACK];                        // black letters can be read on cyan
+
+	myRect(370, 722, 970, 800, typeColour[BLACK], back);		// the bar also wipes the old message
+	myDrawTextWithFont(380, 725, 56, msgTxt[message - 1], front, back);
+
+	if (message == 4)		// paused : small help text next to (PAUSED)
+	{
+		myDrawTextWithFont(620, 727, 28, help1, front, back);
+		myDrawTextWithFont(620, 755, 28, help2, front, back);
+	}
+}
+
+// repaints EVERYTHING on the screen (board, title, side board, turn, dice, messages)
 void drawScreen(int player, int diceNumber, int message)
 {
 	char title[] = "LUDO";
 	char esc[] = "ESC = exit game";
+	char skipNote[] = "TURN SKIPPED";
+	char extraNote[] = "6 = EXTRA TURN";
 
 	drawBoard();
 	drawAllTokens();
 	myDrawTextWithFont(boardLeft, boardTop - 30, 20, title, typeColour[WHITE], typeColour[BLACK]);
 	Second_board();
-	myDrawTextWithFont(985, 150, 20, turnTxt[player], textColour(player), playerColour(player));
+	myDrawTextWithFont(985, 140, 40, turnTxt[player], textColour(player), playerColour(player));
 	drawDice(diceNumber);
 	myDrawTextWithFont(985, 650, 20, esc, typeColour[BLACK], typeColour[WHITE]);
 
-	if (specialEvent > 0)
-	{
-		myDrawTextWithFont(985, 300, 20, eventTxt[specialEvent], typeColour[WHITE], typeColour[PURPLE]);
-		myDrawTextWithFont(985, 335, 16, eventNote1[specialEvent], typeColour[BLACK], typeColour[WHITE]);
-		myDrawTextWithFont(985, 358, 16, eventNote2[specialEvent], typeColour[BLACK], typeColour[WHITE]);
-	}
+	if (message == 5)            // this turn is skipped
+		myDrawTextWithFont(985, 195, 24, skipNote, typeColour[WHITE], typeColour[PURPLE]);
+	else if (diceNumber == 6)	// a 6 gives an extra turn
+		myDrawTextWithFont(985, 195, 24, extraNote, typeColour[WHITE], typeColour[PURPLE]);
 
-	myRect(370, 722, 970, 800, typeColour[BLACK], typeColour[BLACK]);	// black box, wipes the old message before the new one is written
-	myDrawTextWithFont(380, 725, 56, msgTxt[message - 1], typeColour[WHITE], typeColour[RED]);
+	drawEvent();
+	drawMessage(message);
 
 	if (message == 3)
-		myDrawTextWithFont(985, 200, 20, winTxt[player], textColour(player), playerColour(player));
+		myDrawTextWithFont(985, 240, 30, winTxt[player], textColour(player), playerColour(player));
 }
 
 // can token t of player p move with this dice number
@@ -331,43 +366,39 @@ bool canMove(int p, int t, int diceNumber)
 
 // ---------- MENU, RULES, PAUSE and LEADERBOARD screens ----------
 // these screens use only myRect and myDrawTextWithFont
+// IMPORTANT : myDrawTextWithFont shows garbage if a text has 20 or more letters,
+// so every text of this game has 18 letters or less
 
-int panelW, panelH;        // size of the panel
-int panelLeft, panelTop;   // where the panel starts (it is in the middle of the screen)
-
-// paints the whole screen black
+// paints the black background of the pages (this also wipes the old game screen)
 void clearScreen()
 {
-	myRect(0, 0, screenW, screenH, typeColour[BLACK], typeColour[BLACK]);
+	myRect(0, 0, 1400, 900, typeColour[BLACK], typeColour[BLACK]);
 }
 
-// empty page : black screen, a panel of size w x h, a purple title bar and 4 small colour squares
-void drawPage(char title[], int w, int h)
+// empty page : big grey panel, purple title bar with the title, 4 colour squares
+void drawPage(char title[])
 {
 	clearScreen();
 
-	panelW = w;
-	panelH = h;
-	panelLeft = (screenW - panelW) / 2;
-	panelTop = (screenH - panelH) / 2;
-	if (panelTop < 0)
-		panelTop = 0;
+	myRect(175, 75, 1175, 775, typeColour[WHITE], typeColour[CENTER]);		// panel
+	myRect(175, 75, 1175, 165, typeColour[WHITE], typeColour[PURPLE]);		// title bar
+	myDrawTextWithFont(215, 90, 56, title, typeColour[WHITE], typeColour[PURPLE]);
 
-	myRect(panelLeft, panelTop, panelLeft + panelW, panelTop + panelH, typeColour[WHITE], typeColour[CENTER]);
-	myRect(panelLeft, panelTop, panelLeft + panelW, panelTop + 90, typeColour[WHITE], typeColour[PURPLE]);
-	myDrawTextWithFont(panelLeft + 40, panelTop + 15, 56, title, typeColour[WHITE], typeColour[PURPLE]);
+	for (int i = 0; i < 4; i++)		// red, green, yellow, blue squares
+		myRect(955 + i * 50, 100, 995 + i * 50, 140, typeColour[BLACK], playerColour(i));
+}
 
-	for (int i = 0; i < 4; i++)
-	{
-		int x = panelLeft + panelW - 220 + i * 50;
-		myRect(x, panelTop + 25, x + 40, panelTop + 65, typeColour[BLACK], playerColour(i));
-	}
+// green button at the bottom of the panel, its text tells what ESC does
+void drawButton(char text[])
+{
+	myRect(305, 690, 1045, 746, typeColour[BLACK], typeColour[GREEN]);
+	myDrawTextWithFont(580, 700, 32, text, typeColour[WHITE], typeColour[GREEN]);
 }
 
 // waits until ESC is pressed
 void waitForEsc()
 {
-	while (CheckKeyPressed() != 0)        // throw away old key presses
+	while (CheckKeyPressed() != 0)		// throw away old key presses
 	{
 	}
 
@@ -379,40 +410,30 @@ void waitForEsc()
 	}
 }
 
-// green button at the bottom of the panel (top = distance from the top of the panel)
-void drawButton(int top, char txt[])
-{
-	myRect(panelLeft + 130, panelTop + top, panelLeft + panelW - 130, panelTop + top + 56, typeColour[BLACK], typeColour[GREEN]);
-	myDrawTextWithFont(panelLeft + panelW / 2 - 130, panelTop + top + 10, 32, txt, typeColour[WHITE], typeColour[GREEN]);
-}
-
 // main menu (M), ESC goes back to the game
 void showMenu()
 {
 	char title[] = "MAIN MENU";
 	char back[] = "ESC = back to game";
 	char keyTxt[6][4] = { "D", "1-4", "P", "R", "M", "ESC" };
-	char descTxt[6][24] = { "roll the dice", "choose a token", "pause / resume", "rules", "this menu", "exit (in the game)" };
+	char descTxt[6][20] = { "roll the dice", "choose a token", "pause / resume", "rules", "this menu", "exit (in the game)" };
 
-	drawPage(title, 760, 620);
+	drawPage(title);
 
 	for (int i = 0; i < 6; i++)
 	{
-		int y = panelTop + 115 + i * 60;
-		myRect(panelLeft + 60, y, panelLeft + 170, y + 48, typeColour[BLACK], typeColour[YELLOW]);
-		myDrawTextWithFont(panelLeft + 80, y + 8, 28, keyTxt[i], typeColour[BLACK], typeColour[YELLOW]);
-		myDrawTextWithFont(panelLeft + 200, y + 8, 28, descTxt[i], typeColour[WHITE], typeColour[CENTER]);
+		int y = 200 + i * 70;
+		myRect(300, y, 420, y + 50, typeColour[BLACK], typeColour[YELLOW]);		// key box
+		myDrawTextWithFont(325, y + 8, 30, keyTxt[i], typeColour[BLACK], typeColour[YELLOW]);
+		myDrawTextWithFont(470, y + 8, 30, descTxt[i], typeColour[WHITE], typeColour[CENTER]);
 	}
 
-	drawButton(510, back);
-
+	drawButton(back);
 	waitForEsc();
-	clearScreen();        // the page is gone, the game can be painted again
+	clearScreen();		// the page is gone, the game can be painted again
 }
 
-// rules screen (R), big panel with 2 columns, ESC goes back to the game
-// IMPORTANT : myDrawTextWithFont shows garbage if a text has 20 or more letters,
-// so every text of this game is 18 letters or less (long rules are written short)
+// rules screen (R) : left side = rules, right side = powers of the ? tile
 void showRules()
 {
 	char title[] = "RULES";
@@ -435,22 +456,21 @@ void showRules()
 		"Skip: lose a turn" };
 	char keyTxt[3][12] = { "P = pause", "M = menu", "R = rules" };
 
-	drawPage(title, 1000, 700);
+	drawPage(title);
 
 	for (int i = 0; i < 8; i++)
-		myDrawTextWithFont(panelLeft + 60, panelTop + 120 + i * 55, 30, leftTxt[i], typeColour[WHITE], typeColour[CENTER]);
+		myDrawTextWithFont(235, 200 + i * 55, 30, leftTxt[i], typeColour[WHITE], typeColour[CENTER]);
 
-	myDrawTextWithFont(panelLeft + 540, panelTop + 120, 30, heading, typeColour[YELLOW], typeColour[CENTER]);
+	myDrawTextWithFont(715, 200, 30, heading, typeColour[YELLOW], typeColour[CENTER]);
 	for (int i = 0; i < 5; i++)
-		myDrawTextWithFont(panelLeft + 540, panelTop + 175 + i * 55, 30, rightTxt[i], typeColour[WHITE], typeColour[CENTER]);
+		myDrawTextWithFont(715, 255 + i * 55, 30, rightTxt[i], typeColour[WHITE], typeColour[CENTER]);
 
 	for (int i = 0; i < 3; i++)
-		myDrawTextWithFont(panelLeft + 540 + i * 140, panelTop + 505, 26, keyTxt[i], typeColour[YELLOW], typeColour[CENTER]);
+		myDrawTextWithFont(715 + i * 140, 585, 26, keyTxt[i], typeColour[YELLOW], typeColour[CENTER]);
 
-	drawButton(625, back);
-
+	drawButton(back);
 	waitForEsc();
-	clearScreen();        // the page is gone, the game can be painted again
+	clearScreen();		// the page is gone, the game can be painted again
 }
 
 // pause (P) : the screen stays the same, only the bottom message changes, P again continues
@@ -458,7 +478,7 @@ void pauseGame(int player, int diceNumber)
 {
 	drawScreen(player, diceNumber, 4);
 
-	while (CheckKeyPressed() != 0)        // throw away old key presses
+	while (CheckKeyPressed() != 0)		// throw away old key presses
 	{
 	}
 
@@ -470,8 +490,7 @@ void pauseGame(int player, int diceNumber)
 	}
 }
 
-// shown when the game is over : winner (found with the flags) and ranking of all players
-// points of a player = steps of his 4 tokens (token in yard = 0 points, token at home = 57 points)
+// game over screen : winner and ranking of the 4 players
 void showLeaderboard()
 {
 	char title[] = "LEADERBOARD";
@@ -481,7 +500,8 @@ void showLeaderboard()
 	char colourName[4][7] = { "RED", "GREEN", "YELLOW", "BLUE" };
 	char rankTxt[4][4] = { "1st", "2nd", "3rd", "4th" };
 
-	int winner = 0;        // the flag that is true tells who won
+	// the winner is the colour whose flag is true
+	int winner = 0;
 	if (flagGreen == true)
 		winner = 1;
 	if (flagYellow == true)
@@ -489,9 +509,8 @@ void showLeaderboard()
 	if (flagBlue == true)
 		winner = 3;
 
+	// points of a player = steps of his 4 tokens (token in yard = 0, token at home = 57)
 	int points[4];
-	int order[4] = { 0, 1, 2, 3 };        // player numbers, sorted from best to worst below
-
 	for (int p = 0; p < 4; p++)
 	{
 		points[p] = 0;
@@ -499,7 +518,9 @@ void showLeaderboard()
 			points[p] = points[p] + pos[p][t] + 1;
 	}
 
-	for (int i = 0; i < 3; i++)        // bubble sort
+	// order[0] = best player, order[3] = worst player (bubble sort)
+	int order[4] = { 0, 1, 2, 3 };
+	for (int i = 0; i < 3; i++)
 	{
 		for (int j = 0; j < 3 - i; j++)
 		{
@@ -512,37 +533,29 @@ void showLeaderboard()
 		}
 	}
 
-	drawPage(title, 760, 620);
+	drawPage(title);
+	myDrawTextWithFont(560, 185, 40, congrats, typeColour[YELLOW], typeColour[CENTER]);
+	myDrawTextWithFont(595, 245, 40, winTxt[winner], textColour(winner), playerColour(winner));
 
-	myDrawTextWithFont(panelLeft + 150, panelTop + 110, 40, congrats, typeColour[YELLOW], typeColour[CENTER]);
-	myDrawTextWithFont(panelLeft + 200, panelTop + 170, 40, winTxt[winner], textColour(winner), playerColour(winner));
-
-	for (int i = 0; i < 4; i++)
+	for (int i = 0; i < 4; i++)		// one coloured row for every rank
 	{
 		int p = order[i];
-		int x = panelLeft + 100;
-		int y = panelTop + 250 + i * 70;
+		int y = 320 + i * 80;
 
-		char pointsTxt[4];
+		char pointsTxt[4];		// the 3 digits of the points : hundreds, tens, ones
 		pointsTxt[0] = '0' + points[p] / 100;
 		pointsTxt[1] = '0' + points[p] / 10 % 10;
 		pointsTxt[2] = '0' + points[p] % 10;
 		pointsTxt[3] = '\0';
-		if (points[p] < 100)
-			pointsTxt[0] = ' ';
-		if (points[p] < 10)
-			pointsTxt[1] = ' ';
 
-		myRect(x, y, x + panelW - 200, y + 55, typeColour[BLACK], playerColour(p));
-		myDrawTextWithFont(x + 20, y + 10, 30, rankTxt[i], textColour(p), playerColour(p));
-		myDrawTextWithFont(x + 120, y + 10, 30, colourName[p], textColour(p), playerColour(p));
-		myDrawTextWithFont(x + 400, y + 10, 30, pointsTxt, textColour(p), playerColour(p));
+		myRect(275, y, 1075, y + 60, typeColour[BLACK], playerColour(p));
+		myDrawTextWithFont(310, y + 12, 30, rankTxt[i], textColour(p), playerColour(p));
+		myDrawTextWithFont(450, y + 12, 30, colourName[p], textColour(p), playerColour(p));
+		myDrawTextWithFont(900, y + 12, 30, pointsTxt, textColour(p), playerColour(p));
 	}
 
-	myDrawTextWithFont(panelLeft + 150, panelTop + 530, 20, note, typeColour[WHITE], typeColour[CENTER]);
-
-	drawButton(560, back);
-
+	myDrawTextWithFont(560, 640, 20, note, typeColour[WHITE], typeColour[CENTER]);
+	drawButton(back);
 	waitForEsc();
 }
 
@@ -570,19 +583,19 @@ int getKey(int player, int diceNumber, int message)
 			if (count % 10 == 0)
 				drawScreen(player, diceNumber, message);
 		}
-		else if (key == 'p' || key == 'P')        // pause
+		else if (key == 'p' || key == 'P')		// pause
 		{
 			pauseGame(player, diceNumber);
 			key = 0;
 			drawScreen(player, diceNumber, message);
 		}
-		else if (key == 'm' || key == 'M')        // main menu
+		else if (key == 'm' || key == 'M')		// main menu
 		{
 			showMenu();
 			key = 0;
 			drawScreen(player, diceNumber, message);
 		}
-		else if (key == 'r' || key == 'R')        // rules
+		else if (key == 'r' || key == 'R')		// rules
 		{
 			showRules();
 			key = 0;
@@ -763,13 +776,11 @@ void skipTurn(int p)
 	skip[p] = true;
 }
 
-// if token t of player p is standing on a special tile, it gets one random ability
-// if the ability is teleport and the token lands on ANOTHER special tile,
-// useSpecial calls itself again, so that tile also gives a new random ability
-void useSpecial(int p, int t)
+// gives the number of the special tile under token t of player p (-1 = no tile)
+int specialUnder(int p, int t)
 {
 	if (pos[p][t] < 0 || pos[p][t] > 50)		// only the path has special tiles
-		return;
+		return -1;
 
 	int r, c;
 	getCell(p, t, r, c);
@@ -777,27 +788,39 @@ void useSpecial(int p, int t)
 	for (int k = 0; k < 4; k++)
 	{
 		if (special[k][0] == r && special[k][1] == c)
-		{
-			newSpecial(k);		// the used tile comes back on a new place (before the ability, so a chain can also hit it)
+			return k;
+	}
 
-			int ability = rand() % 5;        // 0 = teleport, 1 = boost, 2 = shield, 3 = big jump, 4 = skip turn
+	return -1;
+}
 
-			if (ability == 0)
-			{
-				teleport(p, t);
-				useSpecial(p, t);        // chain : the new square may also be a special tile
-			}
-			else if (ability == 1)
-				boost(p);
-			else if (ability == 2)
-				giveShield(p, t);
-			else if (ability == 3)
-				bigJump(p, t);
-			else
-				skipTurn(p);
+// if token t of player p is standing on a special tile, it gets one random ability
+// a teleport can land on ANOTHER special tile, then the loop runs again and that tile is used too
+void useSpecial(int p, int t)
+{
+	int k = specialUnder(p, t);
 
-			return;		// token has moved or changed, stop checking the old square
-		}
+	while (k != -1)
+	{
+		newSpecial(k);		// the used tile comes back on a new place
+
+		int ability = rand() % 5;		// 0 = teleport, 1 = boost, 2 = shield, 3 = big jump, 4 = skip turn
+
+		if (ability == 0)
+			teleport(p, t);
+		else if (ability == 1)
+			boost(p);
+		else if (ability == 2)
+			giveShield(p, t);
+		else if (ability == 3)
+			bigJump(p, t);
+		else
+			skipTurn(p);
+
+		if (ability == 0)
+			k = specialUnder(p, t);		// teleport : look at the new square
+		else
+			k = -1;                        // other abilities : finished
 	}
 }
 
@@ -832,8 +855,6 @@ int main()
 	GetClientRect(GetConsoleWindow(), &area);
 	boardLeft = (area.right - N * CELL) / 2;
 	boardTop = (area.bottom - N * CELL) / 2;
-	screenW = area.right;
-	screenH = area.bottom;
 	// 3. Build the board
 	int player = 0;
 	int diceNumber = 0;		// 0 = nothing rolled yet
@@ -844,11 +865,11 @@ int main()
 	InitialiseTokensPositions();
 	InitialiseSpecials();
 
-	showMenu();        // the game starts with the main menu, ESC starts the game
+	showMenu();		// the game starts with the main menu, ESC starts the game
 
 	while (game == true)
 	{
-		if (skip[player] == true)        // a special tile took this turn away
+		if (skip[player] == true)		// a special tile took this turn away
 		{
 			skip[player] = false;
 			reduceShield(player);
@@ -930,9 +951,9 @@ int main()
 			player = (player + 1) % 4;
 	}
 
-	if (flagZero == true)        // game over : leaderboard, ESC closes the program
+	if (flagZero == true)		// game over : leaderboard, ESC closes the program
 	{
-		Sleep(1500);        // let the player see the last move
+		Sleep(1500);		// let the player see the last move
 		showLeaderboard();
 	}
 
