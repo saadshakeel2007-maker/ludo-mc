@@ -287,8 +287,8 @@ void drawAllTokens()
 			if (shield[p][t] > 0)		// shield ring : a purple circle around the token
 				myEllipse(x + 2, y + 2, x + CELL - 2, y + CELL - 2, typeColour[BLACK], typeColour[PURPLE]);
 
-			myEllipse(x + 7, y + 7, x + CELL - 7, y + CELL - 7, typeColour[BLACK], playerColour(p));
-			myDrawTextWithFont(x + 14, y + 11, 14, num, typeColour[WHITE], playerColour(p));
+			myEllipse(x + 5, y + 5, x + CELL - 5, y + CELL - 5, typeColour[BLACK], playerColour(p));		// token thora bara
+			myDrawTextWithFont(x + 14, y + 8, 22, num, textColour(p), playerColour(p));		// number bara aur clear
 		}
 	}
 }
@@ -847,7 +847,7 @@ bool hasWon(int p)
 
 int main()
 {
-	
+
 	// 1. Maximize the console window, then give Windows a moment to finish
 	ShowWindow(GetConsoleWindow(), SW_MAXIMIZE);
 	Sleep(500);
