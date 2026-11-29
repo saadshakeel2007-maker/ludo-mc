@@ -635,6 +635,31 @@ int chooseToken(int player, int diceNumber)
 	}
 }
 
+// ---------- SOUNDS (Beep( frequency, time in milliseconds )) ----------
+
+// a token came out of the yard
+void playOutSound()
+{
+	Beep(784, 150);
+}
+
+// a token was killed and went back to the yard
+void playLoseSound()
+{
+	Beep(400, 150);
+	Beep(300, 150);
+	Beep(200, 300);
+}
+
+// a player won the game
+void playWinSound()
+{
+	Beep(523, 200);
+	Beep(659, 200);
+	Beep(784, 200);
+	Beep(1047, 500);
+}
+
 // sends opponent tokens back to their yard if they are on the same square
 // a square with a colour or a star is safe, only a plain white PATH square can kill
 // a token with a shield can not be killed
@@ -661,7 +686,10 @@ void capture(int p, int t)
 					getCell(q, k, r2, c2);
 
 					if (r2 == r && c2 == c)
+					{
 						pos[q][k] = -1;
+						playLoseSound();
+					}
 				}
 			}
 		}
@@ -827,7 +855,10 @@ void useSpecial(int p, int t)
 void moveToken(int p, int t, int diceNumber)
 {
 	if (pos[p][t] == -1)
+	{
 		pos[p][t] = 0;
+		playOutSound();
+	}
 	else
 		pos[p][t] += diceNumber;
 
@@ -954,6 +985,7 @@ int main()
 
 	if (flagZero == true)		// game over : leaderboard, ESC closes the program
 	{
+		playWinSound();
 		Sleep(1500);		// let the player see the last move
 		showLeaderboard();
 	}
