@@ -100,6 +100,7 @@ bool flagGameOver = false;		// true when the game is over (one colour has won)
 
 bool skipNextTurn[4] = { false, false, false, false };		// true = this player loses his next turn
 bool killHappened = false;		// true when the last move killed an opponent token (the killer gets an extra turn)
+bool homeReached = false;		// true when the last move brought a token home (the player gets an extra turn)
 
 // SPECIAL TILES : 4 special tiles on the common path, every tile is { row, column }
 // special[tile][0] = row of the tile,  special[tile][1] = column of the tile
@@ -426,6 +427,7 @@ void drawScreen(int player, int diceNumber, int message)
 	char skipNote[] = "TURN SKIPPED";
 	char extraNote[] = "6 = EXTRA TURN";
 	char killNote[] = "KILL = EXTRA TURN";
+	char homeNote[] = "HOME = EXTRA TURN";
 
 	drawBoard();
 	drawAllTokens();
@@ -441,6 +443,8 @@ void drawScreen(int player, int diceNumber, int message)
 		myDrawTextWithFont(985, 195, 24, extraNote, typeColour[WHITE], typeColour[PURPLE]);
 	else if (killHappened == true)	// a kill gives an extra turn
 		myDrawTextWithFont(985, 195, 20, killNote, typeColour[WHITE], typeColour[PURPLE]);
+	else if (homeReached == true)	// a token reaching home gives an extra turn
+		myDrawTextWithFont(985, 195, 20, homeNote, typeColour[WHITE], typeColour[PURPLE]);
 
 	drawEvent();
 	drawMessage(message);
@@ -777,7 +781,7 @@ void showRules()
 		"D = roll the dice",
 		"6 brings token out",
 		"1-4 = choose token",
-		"6 = roll again",
+		"6/kill/home=again",
 		"Exact roll to home",
 		"White square kills",
 		"Colour/star = safe",
@@ -1052,6 +1056,7 @@ int main()
 		diceNumber = roll;
 		specialEvent = 0;		// forget the message of the last turn
 		killHappened = false;	// forget the kill of the last turn
+		homeReached = false;	// forget the home of the last turn
 		reduceShield(player);	// shields of this player get older by one turn
 		drawScreen(player, diceNumber, message);
 
@@ -1085,8 +1090,9 @@ int main()
 			}
 
 			// 10.6.6 move the token (kill, special tile and leaderboard record are inside)
-			killHappened = false;		// forget the kill of the last turn
+			int homeBefore = homeCount[player];		// tokens at home before the move
 			moveToken(player, choice, diceNumber);
+			homeReached = homeCount[player] > homeBefore;		// true if a token reached home with this move
 
 			// 10.6.7 check if someone has won
 			flagRed = hasWon(0);
@@ -1108,8 +1114,8 @@ int main()
 			Sleep(800);		// no move possible, let the player see the dice
 		}
 
-		// 10.6.8 next player (a 6 or a kill gives another turn)
-		if (game == true && diceNumber != 6 && killHappened == false)
+		// 10.6.8 next player (a 6, a kill or a token reaching home gives another turn)
+		if (game == true && diceNumber != 6 && killHappened == false && homeReached == false)
 			player = (player + 1) % 4;
 	}
 
