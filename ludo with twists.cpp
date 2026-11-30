@@ -778,7 +778,7 @@ void showRules()
 		"6/kill/home=again",
 		"Exact roll to home",
 		"White square kills",
-		"Hit kills a stack",
+		"Single kill a stack",
 		"Colour/star = safe",
 		"All 4 home = WIN" };
 	char rightTxt[5][20] = {

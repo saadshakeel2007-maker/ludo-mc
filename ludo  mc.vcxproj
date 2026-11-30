@@ -139,7 +139,7 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="ludo  mc.cpp" />
+    <ClCompile Include="ludo with twists.cpp" />
     <ClCompile Include="myconsole (2).cpp" />
     <ClCompile Include="mygraphics.cpp" />
   </ItemGroup>
