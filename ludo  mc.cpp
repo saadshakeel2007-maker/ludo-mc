@@ -1,3 +1,10 @@
+//M Saad Shakeel (26l-0589)
+//M Taha Mustafa (26l-0570)
+//Mussab Umair (26l -0553)
+
+
+
+
 #define _WIN32_WINNT 0x0500
 #include<iostream>
 #include<Windows.h>
@@ -9,19 +16,19 @@
 using namespace std;
 
 /*
-=====================================================================
+
  WORK FLOW OF THE WHOLE PROGRAM  (the code below is arranged in this order)
-=====================================================================
- STEP 1  : Constants and global variables (colours, paths, tokens, flags)
- STEP 2  : Game setup functions (build board, put tokens in yards, place special tiles)
- STEP 3  : Position helper (getCell : token -> row and column)
+
+ STEP 1  : Constants and global variables (colours, paths, tokens, flags
+ STEP 2  : Game setup functions (build board, put tokens in yards, place special tiles
+ STEP 3  : Position helper such as getCell  token , row and column
  STEP 4  : Drawing functions (dice, board, tokens, side board, messages, full screen)
  STEP 5  : Rules of the game (canMove, capture, special tile powers, moveToken, win check)
  STEP 6  : Leaderboard records (who has how many tokens home, and who got there first)
  STEP 7  : Extra screens (menu, rules, pause, leaderboard)
  STEP 8  : Keyboard input (getKey, rollDice, chooseToken)
  STEP 9  : Sounds
- STEP 10 : main() : setup -> menu -> turn loop -> game over
+ STEP 10 : main() : setup , menu , turn loop , game over
 
  TURN FLOW inside main() :
    skipped turn?  ->  show screen  ->  roll dice (D)  ->  find movable tokens
@@ -30,12 +37,10 @@ using namespace std;
 
  KEYS : D = roll, 1-4 = choose token, P = pause, M = menu, R = rules,
 		L = leaderboard, ESC = exit
-=====================================================================
+
 */
 
-// =====================================================================
 // STEP 1 : CONSTANTS AND GLOBAL VARIABLES
-// =====================================================================
 
 const int N = 15;
 const int CELL = 40;		// size of one square in pixels
@@ -64,9 +69,8 @@ const int playerType[4] = { RED, GREEN, YELLOW, BLUE };
 const int startIndex[4] = { 0, 13, 26, 39 };	// where each colour enters the path
 const int laneStart[4] = { 0, 6, 12, 18 };		// where the lane of each colour starts in lane[][]
 
-// COMMON PATH : the 52 squares in walking order, every square is { row, column }
-// path[i][0] = row of square i,  path[i][1] = column of square i
-// every colour has 13 squares, red starts at square 0, green at 13, yellow at 26, blue at 39
+// COMMON PATH : the 52 squares in walking order, 
+// every colour has 13 gap in its starting square, red starts at square 0, green at 13, yellow at 26, blue at 39
 const int path[52][2] = {
 	{ 6, 1 },{ 6, 2 },{ 6, 3 },{ 6, 4 },{ 6, 5 },{ 5, 6 },{ 4, 6 },
 	{ 3, 6 },{ 2, 6 },{ 1, 6 },{ 0, 6 },{ 0, 7 },{ 0, 8 },		// red part
@@ -77,15 +81,14 @@ const int path[52][2] = {
 	{ 13, 6 },{ 12, 6 },{ 11, 6 },{ 10, 6 },{ 9, 6 },{ 8, 5 },{ 8, 4 },
 	{ 8, 3 },{ 8, 2 },{ 8, 1 },{ 8, 0 },{ 7, 0 },{ 6, 0 } };		// blue part
 
-// HOME LANES : 6 squares for every colour (the last one is the centre), every square is { row, column }
-// lane[i][0] = row,  lane[i][1] = column.   red : squares 0-5, green : 6-11, yellow : 12-17, blue : 18-23
+// HOME LANES : 6 squares for every colour (the last one is in the centre )
 const int lane[24][2] = {
 	{ 7, 1 },{ 7, 2 },{ 7, 3 },{ 7, 4 },{ 7, 5 },{ 7, 6 },		// red
 	{ 1, 7 },{ 2, 7 },{ 3, 7 },{ 4, 7 },{ 5, 7 },{ 6, 7 },		// green
 	{ 7, 13 },{ 7, 12 },{ 7, 11 },{ 7, 10 },{ 7, 9 },{ 7, 8 },		// yellow
 	{ 13, 7 },{ 12, 7 },{ 11, 7 },{ 10, 7 },{ 9, 7 },{ 8, 7 } };		// blue
 
-int board[N][N];		// colour type of every cell
+int board[N][N];		// base main board 
 int boardLeft, boardTop;	// where the board starts on the screen
 
 // position of every token : -1 = in yard, 0 to 50 = on the path,
@@ -103,31 +106,31 @@ bool killHappened = false;		// true when the last move killed an opponent token 
 bool homeReached = false;		// true when the last move brought a token home (the player gets an extra turn)
 
 // SPECIAL TILES : 4 special tiles on the common path, every tile is { row, column }
-// special[tile][0] = row of the tile,  special[tile][1] = column of the tile
 // a tile moves to a new random square of the path after it is used
 int special[4][2];
-int specialEvent = 0;		// what just happened : 0 = nothing, 1 = teleport, 2 = boost, 3 = shield ... (shown on the side board)
+int specialEvent = 0;// what just happened : nothing=0, teleport=1, boost=2, shield=3 its the text show on board to better navigate what has happened
 
 // LEADERBOARD RECORDS (see STEP 6)
-int moveCounter = 0;			// number of token moves made so far in the game (works like a clock)
-int homeCount[4];				// how many tokens of every player are home
-int homeTime[4][4];				// homeTime[player][n] = moveCounter when the (n+1)th token of that player reached home
+int moveCounter = 0;// number of token moves made so far in the game (works like a clock)
+int homeCount[4];// how many tokens of every player are home
+int homeTime[4][4];// homeTime[player][n] = moveCounter when the (n+1)th token of that player reached home
 
 char turnTxt[4][13] = { "RED    turn", "GREEN  turn", "YELLOW turn", "BLUE   turn" };
 char winTxt[4][13] = { "RED    WINS", "GREEN  WINS", "YELLOW WINS", "BLUE   WINS" };
-// what the side board says when a special tile was used (event number = ability number)
-// eventTxt = big line, eventNote1 and eventNote2 = small lines under it
+
+
+
 char eventTxt[7][14] = { "", "TELEPORT !", "BOOST  +2 !", "SHIELD ON !", "BIG JUMP !", "TURN SKIP !", "SKIPPED !" };
 char eventNote1[7][20] = { "", "token jumped to a", "all your tokens", "this token is safe", "this token moved", "next turn will be", "this turn is" };
 char eventNote2[7][20] = { "", "new random square", "moved 2 steps", "for 2 turns", "1 to 10 steps", "skipped", "skipped" };
 char msgTxt[5][20] = { "press d to  roll", "choose token 1-4", "press esc to exit", "(PAUSED)", "turn skipped" };
-// colour of the message bar for every message : green = you can roll, blue = choose a token,
-// red = game over, cyan = game paused, purple = turn skipped
+
+
 const int msgColour[5] = { GREEN, BLUE, RED, CYAN, PURPLE };
 
 // which of the 9 spots of the dice have a dot, for numbers 0 to 6
 const int diceDots[7][9] = {
-	{ 0,0,0, 0,0,0, 0,0,0 },
+	{ 0,0,0, 0,0,0, 0,0,0 },//0 just for better navigating the  1 to 6
 	{ 0,0,0, 0,1,0, 0,0,0 },
 	{ 1,0,0, 0,0,0, 0,0,1 },
 	{ 1,0,0, 0,1,0, 0,0,1 },
@@ -149,9 +152,7 @@ int textColour(int player)
 	return typeColour[WHITE];
 }
 
-// =====================================================================
 // STEP 2 : GAME SETUP FUNCTIONS
-// =====================================================================
 
 // fills board[][] : colour boxes, white yards, home lanes, start squares and star squares
 void grid()
@@ -261,16 +262,14 @@ void InitialiseSpecials()
 		newSpecial(tile);
 }
 
-// =====================================================================
 // STEP 3 : POSITION HELPER
-// =====================================================================
 
 // gives the row and column on the board of token "token" of player "player"
 void getCell(int player, int token, int& row, int& col)
 {
 	int steps = tokenPos[player][token];
 
-	if (steps == -1)		// in the yard
+	if (steps == -1)	// in the yard
 	{
 		int yardRow = 10, yardCol = 10;
 		if (player == 0 || player == 1)
@@ -294,10 +293,9 @@ void getCell(int player, int token, int& row, int& col)
 	}
 }
 
-// =====================================================================
 // STEP 4 : DRAWING FUNCTIONS
 // (the screen is repainted only when something changed, so it does not blink)
-// =====================================================================
+
 
 // draws the face of the dice (0 = nothing rolled yet)
 void drawDice(int number)
@@ -328,7 +326,7 @@ void drawCell(int row, int col)
 	int y = boardTop + row * CELL;	// row -> y (down)
 	myRect(x, y, x + CELL, y + CELL, typeColour[BLACK], typeColour[board[row][col]]);
 
-	if (board[row][col] == STAR)		// star : two thin bars crossing + a circle in the middle
+	if (board[row][col] == STAR)	// star MADE BY two thin bars crossing + a circle in the middle
 	{
 		myEllipse(x + 3, y + 16, x + CELL - 3, y + CELL - 16, typeColour[BLACK], typeColour[BLACK]);	// horizontal
 		myEllipse(x + 16, y + 3, x + CELL - 16, y + CELL - 3, typeColour[BLACK], typeColour[BLACK]);	// vertical
@@ -336,7 +334,7 @@ void drawCell(int row, int col)
 	}
 }
 
-// draws all 225 squares and then the 4 special tiles on top
+// draws all 15 by 15 grid grid   and then the 4 special tiles on top
 void drawBoard()
 {
 	char mark[] = "?";
@@ -424,6 +422,7 @@ void drawScreen(int player, int diceNumber, int message)
 {
 	char title[] = "LUDO";
 	char esc[] = "ESC = exit game";
+	char helpNote[] = "R=rules M=menu";
 	char skipNote[] = "TURN SKIPPED";
 	char extraNote[] = "6 = EXTRA TURN";
 	char killNote[] = "KILL = EXTRA TURN";
@@ -435,11 +434,12 @@ void drawScreen(int player, int diceNumber, int message)
 	Second_board();
 	myDrawTextWithFont(985, 140, 40, turnTxt[player], textColour(player), playerColour(player));
 	drawDice(diceNumber);
+	myDrawTextWithFont(985, 620, 20, helpNote, typeColour[BLACK], typeColour[WHITE]);
 	myDrawTextWithFont(985, 650, 20, esc, typeColour[BLACK], typeColour[WHITE]);
 
-	if (message == 5)            // this turn is skipped
+	if (message == 5)// this turn is skipped
 		myDrawTextWithFont(985, 195, 24, skipNote, typeColour[WHITE], typeColour[PURPLE]);
-	else if (diceNumber == 6)	// a 6 gives an extra turn
+	else if (diceNumber == 6) // a 6 gives an extra turn
 		myDrawTextWithFont(985, 195, 24, extraNote, typeColour[WHITE], typeColour[PURPLE]);
 	else if (killHappened == true)	// a kill gives an extra turn
 		myDrawTextWithFont(985, 195, 20, killNote, typeColour[WHITE], typeColour[PURPLE]);
@@ -453,11 +453,9 @@ void drawScreen(int player, int diceNumber, int message)
 		myDrawTextWithFont(985, 240, 30, winTxt[player], textColour(player), playerColour(player));
 }
 
-// =====================================================================
 // STEP 5 : RULES OF THE GAME
-// =====================================================================
 
-// can token "token" of player "player" move with this dice number
+// can token of player  move with this dice number
 bool canMove(int player, int token, int diceNumber)
 {
 	if (tokenPos[player][token] == -1)
@@ -625,12 +623,9 @@ void useSpecial(int player, int token)
 	}
 }
 
-// =====================================================================
 // STEP 6 : LEADERBOARD RECORDS
 // the leaderboard is ordered by : 1) tokens at home  2) who got that many home FIRST
 // 3) if nobody has a token home yet, total steps of all tokens
-// =====================================================================
-
 // after a move : notes the moment when a player gets a new token home
 void updateHomeRecord(int player)
 {
@@ -700,13 +695,12 @@ bool hasWon(int player)
 	return true;
 }
 
-// =====================================================================
 // STEP 7 : EXTRA SCREENS (MENU, RULES, PAUSE, LEADERBOARD)
 // these screens use only myRect and myDrawTextWithFont
 // IMPORTANT : myDrawTextWithFont shows garbage if a text has 20 or more letters,
 // so every text of this game has 18 letters or less
-// =====================================================================
-
+// 
+// 
 // paints the black background of the pages (this also wipes the old game screen)
 void clearScreen()
 {
@@ -748,7 +742,7 @@ void waitForEsc()
 	}
 }
 
-// main menu (M) : list of all keys, ESC goes back to the game
+// main menu can be seen by pressing m which shows  list of all keys, ESC goes back to the game
 void showMenu()
 {
 	char title[] = "MAIN MENU";
@@ -771,19 +765,20 @@ void showMenu()
 	clearScreen();		// the page is gone, the game can be painted again
 }
 
-// rules screen (R) : left side = rules, right side = powers of the ? tile
+// rules screen Can be seen by pressing R : left side = rules, right side = powers of the ? tile
 void showRules()
 {
 	char title[] = "RULES";
 	char back[] = "ESC = back to game";
 	char heading[] = "? TILE POWERS";
-	char leftTxt[8][20] = {
+	char leftTxt[9][20] = {
 		"D = roll the dice",
 		"6 brings token out",
 		"1-4 = choose token",
 		"6/kill/home=again",
 		"Exact roll to home",
 		"White square kills",
+		"Hit kills a stack",
 		"Colour/star = safe",
 		"All 4 home = WIN" };
 	char rightTxt[5][20] = {
@@ -796,7 +791,7 @@ void showRules()
 
 	drawPage(title);
 
-	for (int i = 0; i < 8; i++)
+	for (int i = 0; i < 9; i++)
 		myDrawTextWithFont(235, 200 + i * 55, 30, leftTxt[i], typeColour[WHITE], typeColour[CENTER]);
 
 	myDrawTextWithFont(715, 200, 30, heading, typeColour[YELLOW], typeColour[CENTER]);
@@ -896,10 +891,7 @@ void showLeaderboard(bool gameOver)
 	if (gameOver == false)
 		clearScreen();		// the page is gone, the game can be painted again
 }
-
-// =====================================================================
 // STEP 8 : KEYBOARD INPUT
-// =====================================================================
 
 // waits for ONE key press (uses CheckKeyPressed() of myconsole.h, it gives 0 if no key was pressed)
 // old key presses are thrown away first.
@@ -977,12 +969,6 @@ int chooseToken(int player, int diceNumber)
 	}
 }
 
-// =====================================================================
-// STEP 9 : SOUNDS (Beep( frequency, time in milliseconds ))
-// (the out sound and the lose sound are played inside moveToken and capture)
-// =====================================================================
-
-// a player won the game
 void playWinSound()
 {
 	Beep(523, 200);
@@ -991,41 +977,39 @@ void playWinSound()
 	Beep(1047, 500);
 }
 
-// =====================================================================
-// STEP 10 : MAIN
-// =====================================================================
 
+// STEP 10 : MAIN
 int main()
 {
-	// 10.1 maximize the console window, then give Windows a moment to finish
+	//maximize the console window, then give Windows a moment to finish
 	ShowWindow(GetConsoleWindow(), SW_MAXIMIZE);
 	Sleep(500);
 
-	// 10.2 find the drawing area size and centre the board in it
+	//find the drawing area size and centre the board in it
 	RECT area;
 	GetClientRect(GetConsoleWindow(), &area);
 	boardLeft = (area.right - N * CELL) / 2;
 	boardTop = (area.bottom - N * CELL) / 2;
 
-	// 10.3 game variables
+	//game variables
 	int player = 0;			// whose turn it is (0 red, 1 green, 2 yellow, 3 blue)
 	int diceNumber = 0;		// 0 = nothing rolled yet
 	int message = 1;		// which message the bottom bar shows
 	bool game = true;		// false = game stops
 
-	// 10.4 setup : board, tokens, special tiles
+	//setup : board, tokens, special tiles
 	srand(time(0));
 	grid();
 	InitialiseTokensPositions();
 	InitialiseSpecials();
 
-	// 10.5 the game starts with the main menu, ESC starts the game
+	//the game starts with the main menu, ESC starts the game
 	showMenu();
 
-	// 10.6 TURN LOOP : one round of this loop = one turn of one player
+	// one round of this loop = one turn of one player
 	while (game == true)
 	{
-		// 10.6.1 skipped turn : a special tile took this turn away
+		//skipped turn and a special tile took this turn away
 		if (skipNextTurn[player] == true)
 		{
 			skipNextTurn[player] = false;
@@ -1040,27 +1024,27 @@ int main()
 			continue;
 		}
 
-		// 10.6.2 show the screen of the new turn (the only repaint at the start of a turn)
+		//show the screen of the new turn (the only repaint at the start of a turn)
 		message = 1;
 		drawScreen(player, diceNumber, message);
 
-		// 10.6.3 roll the dice (D)
+		///rollthe dice (D)
 		int roll = rollDice(player, diceNumber);
 
-		if (roll == 0)		// escape pressed
+		if (roll == 0)		//escape pressed
 		{
 			game = false;
 			break;
 		}
 
 		diceNumber = roll;
-		specialEvent = 0;		// forget the message of the last turn
-		killHappened = false;	// forget the kill of the last turn
-		homeReached = false;	// forget the home of the last turn
-		reduceShield(player);	// shields of this player get older by one turn
+		specialEvent = 0;		//forget the message of the last turn
+		killHappened = false;	//forget the kill of the last turn
+		homeReached = false;	//forget the home of the last turn
+		reduceShield(player);	//shields of this player get older by one turn
 		drawScreen(player, diceNumber, message);
 
-		// 10.6.4 count the tokens that can move with this dice number
+		//count the tokens that can move with this dice number
 		int movable = 0, lastMovable = 0;
 		for (int token = 0; token < 4; token++)
 		{
@@ -1073,7 +1057,7 @@ int main()
 
 		if (movable > 0)
 		{
-			// 10.6.5 choose the token (asked only when more than one can move)
+			// choose the token asked only when more than one can move
 			int choice = lastMovable;	// only one possible token so no need to ask
 
 			if (movable > 1)
@@ -1089,12 +1073,12 @@ int main()
 				}
 			}
 
-			// 10.6.6 move the token (kill, special tile and leaderboard record are inside)
+			//  move the token kill special tile and leaderboard record are inside
 			int homeBefore = homeCount[player];		// tokens at home before the move
 			moveToken(player, choice, diceNumber);
 			homeReached = homeCount[player] > homeBefore;		// true if a token reached home with this move
 
-			// 10.6.7 check if someone has won
+			// check if someone has won
 			flagRed = hasWon(0);
 			flagGreen = hasWon(1);
 			flagYellow = hasWon(2);
@@ -1111,15 +1095,15 @@ int main()
 		}
 		else
 		{
-			Sleep(800);		// no move possible, let the player see the dice
+			Sleep(800);		// no move possible let the player see the dice
 		}
 
-		// 10.6.8 next player (a 6, a kill or a token reaching home gives another turn)
+		// next player a 6 a kill or a token reaching home gives another turn
 		if (game == true && diceNumber != 6 && killHappened == false && homeReached == false)
 			player = (player + 1) % 4;
 	}
 
-	// 10.7 game over : leaderboard, ESC closes the program
+	//game over : leaderboard, ESC closes the program
 	if (flagGameOver == true)
 	{
 		playWinSound();
